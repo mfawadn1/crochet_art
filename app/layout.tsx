@@ -10,7 +10,7 @@ const inter = Inter({ subsets: ["latin"], variable: '--font-inter' });
 const playfair = Playfair_Display({ subsets: ["latin"], variable: '--font-playfair' });
 
 export const metadata: Metadata = {
-  title: "Corchet Art | Custom Handmade Crochet in Pakistan",
+  title: "Crochet Art | Custom Handmade Crochet in Pakistan",
   description: "Beautiful, handmade custom crochet items delivered across Pakistan. Order your custom amigurumi, bags, blankets, and more.",
 };
 

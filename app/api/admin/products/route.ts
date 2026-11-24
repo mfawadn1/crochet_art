@@ -1,122 +1,110 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { jwtVerify } from 'jose';
 import { prisma } from '@/lib/prisma';
+import { requireAdmin } from '@/lib/adminAuth';
+import { getUploadedFile, uploadImage } from '@/lib/upload';
+import { ValidationError, parsePrice, requiredString } from '@/lib/validation';
 
-const JWT_SECRET = new TextEncoder().encode(process.env.ADMIN_PASSWORD || 'default_secret');
-
-async function verifyAuth() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get('admin_token')?.value;
-  if (!token) return false;
-  try {
-    await jwtVerify(token, JWT_SECRET);
-    return true;
-  } catch (err) {
-    return false;
-  }
+function readProductFields(formData: FormData) {
+  return {
+    title: requiredString(formData.get('title'), 'Title', 120),
+    description: requiredString(formData.get('description'), 'Description', 3000),
+    price: parsePrice(formData.get('price')),
+    category: requiredString(formData.get('category'), 'Category', 50),
+    inStock: formData.get('inStock') === 'true',
+  };
 }
 
-import cloudinary from '@/lib/cloudinary';
+function errorResponse(error: unknown, action: string) {
+  if (error instanceof ValidationError) {
+    return NextResponse.json({ success: false, error: error.message }, { status: 400 });
+  }
+  console.error(`Error ${action} product:`, error);
+  return NextResponse.json({ success: false, error: 'Server error' }, { status: 500 });
+}
 
 export async function POST(req: Request) {
-  if (!(await verifyAuth())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const formData = await req.formData();
-    
-    let imageUrl = '';
-    const image = formData.get('image') as File;
-    if (image && image.size > 0) {
-      const arrayBuffer = await image.arrayBuffer();
-      const buffer = Buffer.from(arrayBuffer);
-      imageUrl = await new Promise((resolve, reject) => {
-        const uploadStream = cloudinary.uploader.upload_stream(
-          { folder: 'crochet_art_products' },
-          (error, result) => {
-            if (error) return reject(error);
-            resolve(result?.secure_url || '');
-          }
-        );
-        uploadStream.end(buffer);
-      });
-    }
+    const fields = readProductFields(formData);
+    const image = getUploadedFile(formData.get('image'));
+    if (!image) throw new ValidationError('Please upload a product image');
+    const imageUrl = await uploadImage(image, 'crochet_art_products');
 
-    const product = await prisma.product.create({
-      data: {
-        title: formData.get('title') as string,
-        description: formData.get('description') as string,
-        price: parseFloat(formData.get('price') as string),
-        imageUrl: imageUrl,
-        category: (formData.get('category') as string) || 'Amigurumi',
-        inStock: formData.get('inStock') === 'true',
-      }
-    });
+    const product = await prisma.product.create({ data: { ...fields, imageUrl } });
     return NextResponse.json({ success: true, product });
   } catch (error) {
-    console.error("Error creating product:", error);
-    return NextResponse.json({ success: false, error: 'Server error' }, { status: 500 });
+    return errorResponse(error, 'creating');
   }
 }
 
 export async function PUT(req: Request) {
-  if (!(await verifyAuth())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const formData = await req.formData();
-    const id = formData.get('id') as string;
-    
-    let imageUrl = formData.get('existingImageUrl') as string;
-    const image = formData.get('image') as File;
-    
-    if (image && image.size > 0) {
-      const arrayBuffer = await image.arrayBuffer();
-      const buffer = Buffer.from(arrayBuffer);
-      imageUrl = await new Promise((resolve, reject) => {
-        const uploadStream = cloudinary.uploader.upload_stream(
-          { folder: 'crochet_art_products' },
-          (error, result) => {
-            if (error) return reject(error);
-            resolve(result?.secure_url || '');
-          }
-        );
-        uploadStream.end(buffer);
-      });
-    }
+    const id = requiredString(formData.get('id'), 'Product ID', 50);
+    const fields = readProductFields(formData);
+    const image = getUploadedFile(formData.get('image'));
 
     const product = await prisma.product.update({
       where: { id },
       data: {
-        title: formData.get('title') as string,
-        description: formData.get('description') as string,
-        price: parseFloat(formData.get('price') as string),
-        imageUrl: imageUrl,
-        category: (formData.get('category') as string) || 'Amigurumi',
-        inStock: formData.get('inStock') === 'true',
-      }
+        ...fields,
+        // Keep the current image unless a new one was uploaded.
+        ...(image ? { imageUrl: await uploadImage(image, 'crochet_art_products') } : {}),
+      },
     });
     return NextResponse.json({ success: true, product });
   } catch (error) {
-    console.error("Error updating product:", error);
-    return NextResponse.json({ success: false, error: 'Server error' }, { status: 500 });
+    return errorResponse(error, 'updating');
   }
 }
 
-export async function DELETE(req: Request) {
-  if (!(await verifyAuth())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  
-  try {
-    const { searchParams } = new URL(req.url);
-    const id = searchParams.get('id');
-    
-    if (!id) return NextResponse.json({ error: 'Missing ID' }, { status: 400 });
+/** Quick toggles from the product table: { id, inStock?, isArchived? } */
+export async function PATCH(req: Request) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
 
-    await prisma.product.delete({
-      where: { id }
-    });
-    return NextResponse.json({ success: true });
+  try {
+    const body = await req.json();
+    const id = requiredString(body.id, 'Product ID', 50);
+    const data: { inStock?: boolean; isArchived?: boolean } = {};
+    if (typeof body.inStock === 'boolean') data.inStock = body.inStock;
+    if (typeof body.isArchived === 'boolean') data.isArchived = body.isArchived;
+    if (Object.keys(data).length === 0) throw new ValidationError('Nothing to update');
+
+    const product = await prisma.product.update({ where: { id }, data });
+    return NextResponse.json({ success: true, product });
   } catch (error) {
-    console.error("Error deleting product:", error);
-    return NextResponse.json({ success: false, error: 'Server error' }, { status: 500 });
+    return errorResponse(error, 'updating');
+  }
+}
+
+/**
+ * Deletes a product. Products that appear in past orders can't be deleted
+ * (that would break order history), so they are archived instead.
+ */
+export async function DELETE(req: Request) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
+  try {
+    const id = new URL(req.url).searchParams.get('id');
+    if (!id) throw new ValidationError('Missing product ID');
+
+    const orderCount = await prisma.orderItem.count({ where: { productId: id } });
+    if (orderCount > 0) {
+      const product = await prisma.product.update({ where: { id }, data: { isArchived: true } });
+      return NextResponse.json({ success: true, archived: true, product });
+    }
+
+    await prisma.product.delete({ where: { id } });
+    return NextResponse.json({ success: true, archived: false });
+  } catch (error) {
+    return errorResponse(error, 'deleting');
   }
 }

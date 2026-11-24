@@ -22,7 +22,7 @@ export default function AboutPage() {
           <div className={styles.textContent}>
             <h2>Handmade with Love in Pakistan</h2>
             <p>
-              Welcome to Corchet Art, where every stitch tells a story. We are a small, passionate artisanal business dedicated to bringing you the highest quality custom crochet pieces.
+              Welcome to Crochet Art, where every stitch tells a story. We are a small, passionate artisanal business dedicated to bringing you the highest quality custom crochet pieces.
             </p>
             <p>
               Whether you are looking for a unique amigurumi toy for a loved one, a stylish tote bag, or a warm blanket to cozy up with, we craft each item with meticulous care and the finest yarns.

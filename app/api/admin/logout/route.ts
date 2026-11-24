@@ -1,15 +1,8 @@
 import { NextResponse } from 'next/server';
+import { clearAdminCookie } from '@/lib/adminAuth';
 
 export async function POST() {
   const response = NextResponse.json({ success: true });
-  
-  response.cookies.set({
-    name: 'admin_token',
-    value: '',
-    httpOnly: true,
-    expires: new Date(0),
-    path: '/',
-  });
-  
+  clearAdminCookie(response);
   return response;
 }

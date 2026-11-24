@@ -18,7 +18,8 @@ export default function Footer() {
             <li><Link href="/gallery">Gallery</Link></li>
             <li><Link href="/about">About Us</Link></li>
             <li><Link href="/track">Track Order</Link></li>
-            <li><Link href="/admin/login">Admin Login</Link></li>
+            <li><Link href="/shop">Shop</Link></li>
+            <li><Link href="/order">Custom Order</Link></li>
           </ul>
         </div>
 
@@ -34,7 +35,7 @@ export default function Footer() {
       </div>
       
       <div className={styles.copyright}>
-        <p>&copy; {new Date().getFullYear()} Corchet Art. All rights reserved.</p>
+        <p>&copy; {new Date().getFullYear()} Crochet Art. All rights reserved.</p>
       </div>
     </footer>
   );

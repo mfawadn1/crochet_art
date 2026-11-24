@@ -1,14 +1,31 @@
 'use client';
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import styles from './order.module.css';
+import { ALLOWED_IMAGE_TYPES, MAX_UPLOAD_BYTES } from '@/lib/validation';
 
 export default function OrderPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderComplete, setOrderComplete] = useState<{orderId: string, whatsappUrl: string} | null>(null);
+  const [error, setError] = useState('');
+  const [imageError, setImageError] = useState('');
+
+  const checkImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    setImageError('');
+    if (!file) return;
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      setImageError('Please choose a JPG, PNG, WEBP or GIF image.');
+      e.target.value = '';
+    } else if (file.size > MAX_UPLOAD_BYTES) {
+      setImageError('This photo is too large (max 4 MB). Please choose a smaller one or send it on WhatsApp instead.');
+      e.target.value = '';
+    }
+  };
   
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsSubmitting(true);
+    setError('');
     
     const formData = new FormData(e.currentTarget);
     
@@ -30,7 +47,7 @@ export default function OrderPage() {
         const description = formData.get('description') as string;
         const hasImage = (formData.get('image') as File)?.size > 0;
         
-        const message = `Hi Corchet Art! I'd like to place a custom order.
+        const message = `Hi Crochet Art! I'd like to place a custom order.
         
 Order ID: ${data.orderId}
 Name: ${name}
@@ -50,11 +67,11 @@ ${hasImage ? '(Reference photo was uploaded on the site)' : ''}`;
         // Open WhatsApp in new tab
         window.open(waUrl, '_blank');
       } else {
-        alert("There was an error submitting your order. Please try again or contact us directly on WhatsApp.");
+        setError(data.error || 'There was an error submitting your order. Please try again or contact us directly on WhatsApp.');
       }
-    } catch (error) {
-      console.error(error);
-      alert("Something went wrong.");
+    } catch (err) {
+      console.error(err);
+      setError('Could not connect. Please check your internet and try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -101,18 +118,18 @@ ${hasImage ? '(Reference photo was uploaded on the site)' : ''}`;
             
             <div className={styles.formGroup}>
               <label htmlFor="name">Full Name *</label>
-              <input type="text" id="name" name="name" required />
+              <input type="text" id="name" name="name" required maxLength={100} autoComplete="name" />
             </div>
             
             <div className={styles.formRow}>
               <div className={styles.formGroup}>
                 <label htmlFor="phone">Phone Number (WhatsApp) *</label>
-                <input type="tel" id="phone" name="phone" required />
+                <input type="tel" id="phone" name="phone" required maxLength={30} autoComplete="tel" placeholder="0300 1234567" />
               </div>
               
               <div className={styles.formGroup}>
                 <label htmlFor="city">City *</label>
-                <input type="text" id="city" name="city" required />
+                <input type="text" id="city" name="city" required maxLength={100} autoComplete="address-level2" />
               </div>
             </div>
           </div>
@@ -129,6 +146,7 @@ ${hasImage ? '(Reference photo was uploaded on the site)' : ''}`;
                 <option value="Blanket">Blanket</option>
                 <option value="Clothing">Clothing (Sweater, Cardigan, etc.)</option>
                 <option value="Accessory">Accessory (Scarf, Hat, etc.)</option>
+                <option value="Home Decor">Home Decor (Coasters, Cushions, etc.)</option>
                 <option value="Other">Other</option>
               </select>
             </div>
@@ -140,6 +158,7 @@ ${hasImage ? '(Reference photo was uploaded on the site)' : ''}`;
                 name="description" 
                 rows={4} 
                 required 
+                maxLength={2000}
                 placeholder="E.g., I would like a small brown bear amigurumi with a red scarf..."
               ></textarea>
             </div>
@@ -158,8 +177,9 @@ ${hasImage ? '(Reference photo was uploaded on the site)' : ''}`;
             
             <div className={styles.formGroup}>
               <label htmlFor="image">Reference Image (Optional)</label>
-              <input type="file" id="image" name="image" accept="image/*" className={styles.fileInput} />
-              <p className={styles.helpText}>Upload a photo of what you have in mind to help us understand your vision.</p>
+              <input type="file" id="image" name="image" accept={ALLOWED_IMAGE_TYPES.join(',')} className={styles.fileInput} onChange={checkImage} />
+              <p className={styles.helpText}>Upload a photo of what you have in mind to help us understand your vision (max 4 MB).</p>
+              {imageError && <p role="alert" style={{ color: '#c62828', marginTop: '0.5rem' }}>{imageError}</p>}
             </div>
           </div>
 
@@ -180,12 +200,17 @@ ${hasImage ? '(Reference photo was uploaded on the site)' : ''}`;
               
               <div className={styles.formGroup}>
                 <label htmlFor="neededBy">Needed By Date (Optional)</label>
-                <input type="date" id="neededBy" name="neededBy" />
+                <input type="date" id="neededBy" name="neededBy" min={new Date().toISOString().slice(0, 10)} />
               </div>
             </div>
           </div>
 
           <div className={styles.submitSection}>
+            {error && (
+              <p role="alert" style={{ background: '#ffebee', color: '#c62828', padding: '0.75rem 1rem', borderRadius: 8, marginBottom: '1rem' }}>
+                {error}
+              </p>
+            )}
             <button type="submit" className={styles.submitButton} disabled={isSubmitting}>
               {isSubmitting ? 'Submitting...' : 'Submit Order & Open WhatsApp'}
             </button>

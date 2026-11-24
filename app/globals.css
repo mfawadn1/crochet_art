@@ -78,3 +78,11 @@ button {
   white-space: nowrap;
   border-width: 0;
 }
+
+/* Printing (e.g. admin order slips): hide site navigation */
+@media print {
+  header,
+  footer {
+    display: none !important;
+  }
+}

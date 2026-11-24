@@ -13,6 +13,7 @@ model Order {
   name          String
   phone         String
   city          String
+  address       String?  // Full delivery address
   // E-commerce Fields
   orderType     String   @default("Custom") // "Custom" or "Standard"
   totalAmount   Float?
@@ -46,10 +47,20 @@ model Product {
   imageUrl    String
   category    String   @default("Amigurumi")
   inStock     Boolean  @default(true)
+  isArchived  Boolean  @default(false) // Hidden from the shop but kept for past orders
   createdAt   DateTime @default(now())
   
   orderItems  OrderItem[]
   reviews     Review[]
+}
+
+// Failed admin logins, used to block password guessing
+model AdminLoginAttempt {
+  id        String   @id @default(cuid())
+  ip        String
+  createdAt DateTime @default(now())
+
+  @@index([ip, createdAt])
 }
 
 model OrderItem {

@@ -144,3 +144,112 @@
 .ctaButton:hover {
   background-color: var(--primary-hover);
 }
+
+/* ---------- Search & filters ---------- */
+.categoryRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: -2rem 0 1.5rem;
+}
+
+.categoryChip {
+  padding: 0.4rem 1rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #fff;
+  font-size: 0.9rem;
+}
+
+.categoryChip:hover {
+  border-color: var(--primary);
+}
+
+.categoryActive,
+.categoryActive:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.filterBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  background: #fff;
+  padding: 0.75rem;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+  margin-bottom: 1.25rem;
+}
+
+.searchField {
+  flex: 1 1 240px;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 0.75rem;
+  color: #8a7a70;
+}
+
+.searchField input {
+  border: none;
+  outline: none;
+  width: 100%;
+  padding: 0.65rem 0;
+  font: inherit;
+  background: transparent;
+  color: var(--foreground);
+}
+
+.sortSelect {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  background: #fff;
+}
+
+.stockToggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.filterButton {
+  padding: 0.6rem 1.25rem;
+  border: none;
+  border-radius: 8px;
+  background: var(--primary);
+  color: #fff;
+  font-weight: 600;
+}
+
+.filterButton:hover {
+  background: var(--primary-hover);
+}
+
+.resultCount {
+  margin-bottom: 1.5rem;
+  color: #7a6a60;
+}
+
+.resultCount a {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+a.productCard {
+  color: inherit;
+}
+
+.productCard:hover .viewButton {
+  background-color: var(--primary);
+  color: white;
+}

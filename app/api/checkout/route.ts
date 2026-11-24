@@ -1,90 +1,98 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { getServerSession } from 'next-auth/next';
+import { authOptions } from '@/lib/auth';
+import { createOrderWithId } from '@/lib/orders';
+import {
+  MAX_CART_QUANTITY,
+  ValidationError,
+  optionalDate,
+  optionalString,
+  requiredString,
+  validatePhone,
+} from '@/lib/validation';
 
 export async function POST(req: Request) {
   try {
     const session = await getServerSession(authOptions);
-    const body = await req.json();
-    const { name, phone, city, neededBy, cartItems, totalAmount } = body;
+    const body = await req.json().catch(() => null);
+    if (!body) throw new ValidationError('Invalid request');
 
-    if (!name || !phone || !city || !cartItems || cartItems.length === 0) {
-      return NextResponse.json({ success: false, error: 'Missing required fields or empty cart' }, { status: 400 });
+    const name = requiredString(body.name, 'Name', 100);
+    const phone = validatePhone(body.phone);
+    const city = requiredString(body.city, 'City', 100);
+    const address = requiredString(body.address, 'Delivery address', 500);
+    const neededBy = optionalDate(body.neededBy);
+    const notes = optionalString(body.notes, 'Notes', 1000);
+
+    // Only product IDs and quantities are taken from the browser.
+    // Prices always come from the database so they can't be tampered with.
+    const rawItems: unknown[] = Array.isArray(body.cartItems) ? body.cartItems : [];
+    if (rawItems.length === 0) throw new ValidationError('Your cart is empty');
+    if (rawItems.length > 50) throw new ValidationError('Too many items in cart');
+
+    const quantities = new Map<string, number>();
+    for (const raw of rawItems) {
+      const item = raw as { id?: unknown; quantity?: unknown };
+      const id = typeof item.id === 'string' ? item.id : '';
+      const qty = Number(item.quantity);
+      if (!id || !Number.isInteger(qty) || qty < 1) throw new ValidationError('Invalid cart item');
+      quantities.set(id, Math.min((quantities.get(id) || 0) + qty, MAX_CART_QUANTITY));
     }
 
-    // Generate Sequential Order ID safely
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
-    const endOfDay = new Date();
-    endOfDay.setHours(23, 59, 59, 999);
-    const dateStr = new Date().toISOString().slice(2, 10).replace(/-/g, ''); // YYMMDD
+    const products = await prisma.product.findMany({
+      where: { id: { in: [...quantities.keys()] } },
+      select: { id: true, title: true, price: true, inStock: true, isArchived: true },
+    });
 
-    let orderCreated = false;
-    let attempts = 0;
-    let finalOrderId = '';
-
-    while (!orderCreated && attempts < 5) {
-      try {
-        const todaysOrdersCount = await prisma.order.count({
-          where: {
-            dateSubmitted: {
-              gte: startOfDay,
-              lte: endOfDay
-            }
-          }
-        });
-        
-        const sequence = (todaysOrdersCount + 1 + attempts).toString().padStart(3, '0');
-        finalOrderId = `CA-${dateStr}-${sequence}`;
-
-        const orderData: any = {
-          id: finalOrderId,
-          name,
-          phone,
-          city,
-          orderType: 'Standard',
-          totalAmount,
-          neededBy: neededBy || undefined,
-          status: 'Pending',
-          paymentStatus: 'Unpaid',
-          items: {
-            create: cartItems.map((item: any) => ({
-              productId: item.id,
-              quantity: item.quantity,
-              priceAtBuy: item.price,
-            }))
-          }
-        };
-
-        // Link to logged-in user if available
-        if (session && session.user) {
-          const userId = (session.user as any).id;
-          if (userId) {
-            orderData.userId = userId;
-          }
-        }
-
-        await prisma.order.create({
-          data: orderData
-        });
-        
-        orderCreated = true;
-      } catch (err: any) {
-        if (err.code === 'P2002') {
-          // Unique constraint failed, someone else grabbed this ID. Retry.
-          attempts++;
-        } else {
-          throw err;
-        }
-      }
+    const unavailable = [...quantities.keys()].filter((id) => {
+      const p = products.find((pr) => pr.id === id);
+      return !p || !p.inStock || p.isArchived;
+    });
+    if (unavailable.length > 0) {
+      const names = products.filter((p) => unavailable.includes(p.id)).map((p) => p.title);
+      return NextResponse.json(
+        {
+          success: false,
+          error: names.length
+            ? `Sorry, these items are no longer available: ${names.join(', ')}. Please remove them from your cart.`
+            : 'Some items in your cart are no longer available. Please remove them and try again.',
+          unavailableIds: unavailable,
+        },
+        { status: 409 },
+      );
     }
 
-    if (!orderCreated) throw new Error("Failed to generate unique Order ID after 5 attempts");
+    const lineItems = products.map((p) => ({
+      productId: p.id,
+      quantity: quantities.get(p.id)!,
+      priceAtBuy: p.price,
+    }));
+    const totalAmount = lineItems.reduce((sum, i) => sum + i.priceAtBuy * i.quantity, 0);
+    const userId = (session?.user as { id?: string } | undefined)?.id ?? null;
 
-    return NextResponse.json({ success: true, orderId: finalOrderId });
+    const orderId = await createOrderWithId((id) => ({
+      id,
+      name,
+      phone,
+      city,
+      address,
+      orderType: 'Standard',
+      totalAmount,
+      neededBy,
+      description: notes,
+      status: 'Pending',
+      paymentStatus: 'Unpaid',
+      ...(userId ? { user: { connect: { id: userId } } } : {}),
+      items: { create: lineItems },
+    }));
+
+    return NextResponse.json({ success: true, orderId, totalAmount });
   } catch (error) {
+    if (error instanceof ValidationError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: 400 });
+    }
     console.error('Checkout API Error:', error);
-    return NextResponse.json({ success: false, error: 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Something went wrong. Please try again.' }, { status: 500 });
   }
 }

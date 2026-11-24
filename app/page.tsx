@@ -10,7 +10,7 @@ export default function Home() {
       <section className={styles.hero}>
         <div className={styles.heroOverlay}>
           <div className="container">
-            <h1 className={styles.heroTitle}>Corchet Art</h1>
+            <h1 className={styles.heroTitle}>Crochet Art</h1>
             <p className={styles.heroSubtitle}>
               Handcrafted with love. Custom crochet creations tailored just for you.
             </p>
@@ -24,7 +24,7 @@ export default function Home() {
       {/* Intro Section */}
       <section className={styles.introSection}>
         <div className="container text-center">
-          <h2 className={styles.sectionTitle}>Welcome to Corchet Art</h2>
+          <h2 className={styles.sectionTitle}>Welcome to Crochet Art</h2>
           <p className={styles.introText}>
             Every piece is uniquely crafted to bring your ideas to life. Whether you're looking for a cozy blanket, a stylish tote bag, or an adorable amigurumi toy, we put our heart into every stitch. All our items are made to order and delivered safely across Pakistan.
           </p>
@@ -83,7 +83,7 @@ export default function Home() {
             {[
               { name: 'Sarah K.', text: 'Absolutely love my custom tote bag! The quality is amazing and the colors are perfect.' },
               { name: 'Aliya M.', text: 'The amigurumi bunny I ordered for my niece is adorable. So well-made!' },
-              { name: 'Zainab T.', text: 'The warmest, coziest blanket ever. Corchet Art understood exactly what I wanted.' }
+              { name: 'Zainab T.', text: 'The warmest, coziest blanket ever. Crochet Art understood exactly what I wanted.' }
             ].map((review, i) => (
               <div key={i} className={styles.reviewCard}>
                 <div className={styles.stars}>

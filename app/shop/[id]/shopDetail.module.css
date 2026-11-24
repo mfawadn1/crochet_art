@@ -145,3 +145,66 @@
   border: 2px solid #e0e0e0;
   cursor: not-allowed;
 }
+
+.actionsContainer {
+  flex-wrap: wrap;
+}
+
+.qtyRow,
+.helpText,
+.askLink {
+  flex-basis: 100%;
+}
+
+.qtyRow {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-weight: 600;
+}
+
+.qtyControls {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.qtyControls button {
+  background: none;
+  border: none;
+  padding: 0.5rem 0.75rem;
+  display: flex;
+  color: var(--foreground);
+}
+
+.qtyControls span {
+  min-width: 2rem;
+  text-align: center;
+}
+
+.helpText {
+  font-size: 0.9rem;
+  color: #7a6a60;
+}
+
+.helpText a {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.askLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #1a9e4b;
+  font-weight: 600;
+}
+
+.ratingLink {
+  display: inline-block;
+  color: #b07d00;
+  margin-bottom: 0.5rem;
+  font-size: 0.95rem;
+}

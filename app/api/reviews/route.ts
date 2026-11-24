@@ -1,37 +1,42 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { getServerSession } from 'next-auth/next';
+import { authOptions } from '@/lib/auth';
+import { ValidationError, optionalString } from '@/lib/validation';
 
 export async function POST(request: Request) {
   try {
     const session = await getServerSession(authOptions);
-    if (!session || !session.user) {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const userId = (session.user as any).id;
+    const userId = (session?.user as { id?: string } | undefined)?.id;
     if (!userId) {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json({ success: false, error: 'Please sign in to leave a review' }, { status: 401 });
     }
 
-    const { productId, rating, comment } = await request.json();
+    const body = await request.json().catch(() => ({}));
+    const productId = typeof body.productId === 'string' ? body.productId : '';
+    const rating = Number(body.rating);
+    const comment = optionalString(body.comment, 'Comment', 1000);
 
-    if (!productId || !rating || rating < 1 || rating > 5) {
-      return NextResponse.json({ success: false, error: 'Invalid data' }, { status: 400 });
+    if (!productId || !Number.isInteger(rating) || rating < 1 || rating > 5) {
+      return NextResponse.json({ success: false, error: 'Invalid review' }, { status: 400 });
     }
 
-    const review = await prisma.review.create({
-      data: {
-        productId,
-        userId,
-        rating,
-        comment
-      }
-    });
+    const product = await prisma.product.findUnique({ where: { id: productId }, select: { id: true } });
+    if (!product) {
+      return NextResponse.json({ success: false, error: 'Product not found' }, { status: 404 });
+    }
 
-    return NextResponse.json({ success: true, review });
+    // One review per customer per product: submitting again updates it.
+    const existing = await prisma.review.findFirst({ where: { productId, userId }, select: { id: true } });
+    const review = existing
+      ? await prisma.review.update({ where: { id: existing.id }, data: { rating, comment } })
+      : await prisma.review.create({ data: { productId, userId, rating, comment } });
+
+    return NextResponse.json({ success: true, review, updated: Boolean(existing) });
   } catch (error) {
+    if (error instanceof ValidationError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: 400 });
+    }
     console.error('Review submission error:', error);
     return NextResponse.json({ success: false, error: 'Failed to submit review' }, { status: 500 });
   }

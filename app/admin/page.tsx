@@ -1,100 +1,124 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { cookies } from 'next/headers';
-import { jwtVerify } from 'jose';
 import { prisma } from '@/lib/prisma';
+import { isAdmin } from '@/lib/adminAuth';
 import AdminDashboardClient from './AdminDashboardClient';
+import type { AdminOrder, AdminProduct, AdminReview } from './types';
 
-const JWT_SECRET = new TextEncoder().encode(process.env.ADMIN_PASSWORD || 'default_secret');
-
-async function verifyAuth() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get('admin_token')?.value;
-
-  if (!token) {
-    return false;
-  }
-
-  try {
-    await jwtVerify(token, JWT_SECRET);
-    return true;
-  } catch (err) {
-    return false;
-  }
-}
+export const metadata: Metadata = {
+  title: 'Admin Dashboard',
+  robots: { index: false, follow: false },
+};
 
 export default async function AdminPage() {
-  const isAuthenticated = await verifyAuth();
-
-  if (!isAuthenticated) {
+  if (!(await isAdmin())) {
     redirect('/admin/login');
   }
 
-  // Fetch orders from Database
-  let orders: any[] = [];
+  let loadError = false;
+  let orders: AdminOrder[] = [];
+  let products: AdminProduct[] = [];
+  let reviews: AdminReview[] = [];
+
   try {
-    const rawOrders = await prisma.order.findMany({
-      orderBy: { dateSubmitted: 'desc' },
-      include: {
-        user: {
-          select: { email: true, image: true }
+    const [rawOrders, rawProducts, rawReviews, soldCounts] = await Promise.all([
+      prisma.order.findMany({
+        orderBy: { dateSubmitted: 'desc' },
+        include: {
+          user: { select: { email: true } },
+          items: { include: { product: { select: { title: true } } } },
         },
-        items: {
-          include: {
-            product: true
-          }
-        }
-      }
-    });
-    
-    // Map to client format
-    orders = rawOrders.map((row) => ({
-      id: row.id,
-      name: row.name,
-      phone: row.phone,
-      city: row.city,
-      projectType: row.projectType,
-      description: row.description,
-      colors: row.colors || 'N/A',
-      size: row.size || 'N/A',
-      imageUrl: row.imageUrl || 'No image',
-      budget: row.budget || 'N/A',
-      neededBy: row.neededBy || 'N/A',
-      status: row.status,
-      paymentStatus: row.paymentStatus,
-      date: row.dateSubmitted.toISOString().split('T')[0],
-      userEmail: row.user?.email,
-      userImage: row.user?.image,
-      orderType: row.orderType,
-      totalAmount: row.totalAmount,
-      adminNotes: row.adminNotes || '',
-      items: row.items.map((item: any) => ({
-        id: item.id,
-        quantity: item.quantity,
-        priceAtBuy: item.priceAtBuy,
-        title: item.product.title,
+      }),
+      prisma.product.findMany({
+        orderBy: { createdAt: 'desc' },
+        include: { reviews: { select: { rating: true } } },
+      }),
+      prisma.review.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: 300,
+        include: {
+          product: { select: { title: true } },
+          user: { select: { name: true, email: true } },
+        },
+      }),
+      prisma.orderItem.groupBy({
+        by: ['productId'],
+        where: { order: { status: { not: 'Cancelled' } } },
+        _sum: { quantity: true },
+      }),
+    ]);
+
+    orders = rawOrders.map((o) => ({
+      id: o.id,
+      name: o.name,
+      phone: o.phone,
+      city: o.city,
+      address: o.address,
+      orderType: o.orderType,
+      projectType: o.projectType,
+      description: o.description,
+      colors: o.colors,
+      size: o.size,
+      imageUrl: o.imageUrl,
+      budget: o.budget,
+      neededBy: o.neededBy,
+      status: o.status,
+      paymentStatus: o.paymentStatus,
+      totalAmount: o.totalAmount,
+      adminNotes: o.adminNotes,
+      date: o.dateSubmitted.toISOString(),
+      userEmail: o.user?.email ?? null,
+      items: o.items.map((i) => ({
+        id: i.id,
+        quantity: i.quantity,
+        priceAtBuy: i.priceAtBuy,
+        title: i.product.title,
+        productId: i.productId,
       })),
     }));
-  } catch (error) {
-    console.error("Error fetching orders:", error);
-    // Continue with empty orders if error
-  }
 
-  let products: any[] = [];
-  try {
-    products = await prisma.product.findMany({
-      orderBy: { createdAt: 'desc' }
-    });
+    const sold = new Map(soldCounts.map((s) => [s.productId, s._sum.quantity ?? 0]));
+    products = rawProducts.map((p) => ({
+      id: p.id,
+      title: p.title,
+      description: p.description,
+      price: p.price,
+      imageUrl: p.imageUrl,
+      category: p.category,
+      inStock: p.inStock,
+      isArchived: p.isArchived,
+      createdAt: p.createdAt.toISOString(),
+      soldCount: sold.get(p.id) ?? 0,
+      reviewCount: p.reviews.length,
+      avgRating: p.reviews.length
+        ? Math.round((p.reviews.reduce((s, r) => s + r.rating, 0) / p.reviews.length) * 10) / 10
+        : null,
+    }));
+
+    reviews = rawReviews.map((r) => ({
+      id: r.id,
+      rating: r.rating,
+      comment: r.comment,
+      createdAt: r.createdAt.toISOString(),
+      productId: r.productId,
+      productTitle: r.product.title,
+      userName: r.user.name,
+      userEmail: r.user.email,
+    }));
   } catch (error) {
-    console.error("Error fetching products:", error);
+    console.error('Error loading admin data:', error);
+    loadError = true;
   }
 
   return (
-    <div style={{ backgroundColor: 'var(--background)', minHeight: '100vh', padding: '3rem 0' }}>
+    <div style={{ backgroundColor: 'var(--background)', minHeight: '100vh', padding: '2rem 0 3rem' }}>
       <div className="container">
-        <h1 style={{ color: 'var(--primary)', marginBottom: '2rem' }}>Admin Dashboard</h1>
-        
-        {/* Pass data to Client Component for interactivity */}
-        <AdminDashboardClient initialOrders={orders} initialProducts={products} />
+        {loadError && (
+          <div role="alert" style={{ background: '#fdecea', color: '#b71c1c', padding: '1rem', borderRadius: 8, marginBottom: '1.5rem' }}>
+            Couldn&apos;t load data from the database. Check the database connection and refresh.
+          </div>
+        )}
+        <AdminDashboardClient initialOrders={orders} initialProducts={products} initialReviews={reviews} />
       </div>
     </div>
   );

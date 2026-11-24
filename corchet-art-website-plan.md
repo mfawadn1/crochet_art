@@ -1,4 +1,4 @@
-# Corchet Art — Website Development Plan
+# Crochet Art — Website Development Plan
 
 **Type:** Handmade crochet e-commerce showcase site (no online payments)
 **Goal:** Showcase work, collect orders via a custom-order form + WhatsApp, manage orders through an admin panel, let customers track order status.
@@ -8,7 +8,7 @@
 
 ## 1. Project Summary
 
-Corchet Art sells fully custom, made-to-order crochet items. There is no fixed product catalog with "buy now" buttons — customers describe what they want via a custom order form, which sends the request to the business owner over WhatsApp. Payment is arranged manually (bank transfer / JazzCash / Easypaisa) after the owner confirms the order. Once payment is confirmed, the owner marks the order as active in an admin panel, and the customer can track its status using a unique order ID.
+Crochet Art sells fully custom, made-to-order crochet items. There is no fixed product catalog with "buy now" buttons — customers describe what they want via a custom order form, which sends the request to the business owner over WhatsApp. Payment is arranged manually (bank transfer / JazzCash / Easypaisa) after the owner confirms the order. Once payment is confirmed, the owner marks the order as active in an admin panel, and the customer can track its status using a unique order ID.
 
 ### Core principles
 - No payment gateway integration required.
@@ -22,7 +22,7 @@ Corchet Art sells fully custom, made-to-order crochet items. There is no fixed p
 
 | Item | Value |
 |---|---|
-| Brand name | Corchet Art |
+| Brand name | Crochet Art |
 | Logo | None yet — placeholder text logo (styled brand name) until a real logo is made |
 | Color palette | **Terracotta & Cream** |
 | Primary | Terracotta / rust — e.g. `#C1663B` |
@@ -192,7 +192,7 @@ Customers only see the **status name** on the Track Order page — no internal n
 Generated automatically from the Custom Order form and opened via a `wa.me` link:
 
 ```
-Hi Corchet Art! I'd like to place a custom order.
+Hi Crochet Art! I'd like to place a custom order.
 
 Order ID: CA-1024
 Name: [customer_name]

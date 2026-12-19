@@ -269,7 +269,7 @@ export default function OrderSheet({ order: o, onClose, notify }: { order: Admin
         )}
 
         {/* ---------- Payment ---------- */}
-        {o.totalAmount !== null && o.status !== 'Cancelled' && (
+        {o.totalAmount !== null && (o.payments.length > 0 || ['Confirmed', 'In Progress', 'Ready', 'Shipped', 'Delivered'].includes(o.status)) && (
           <section className={`${styles.block} ${pendingProofs.length ? styles.blockFocus : ''}`}>
             <h3 className={styles.blockTitle}>Payment</h3>
             <p>

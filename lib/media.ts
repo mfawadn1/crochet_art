@@ -26,7 +26,7 @@ export function videoPoster(url: string, width = 720): string {
 
 /** Thumbnail for any media item. */
 export function thumbOf(item: MediaItem, width = 600): string {
-  return item.type === 'video' ? videoPoster(item.url, width) : item.url;
+  return item.type === 'video' ? videoPoster(item.url, width) : transform(item.url, `w_${width},c_limit,q_auto,f_auto`);
 }
 
 /** Only accept media hosted in our own Cloudinary account. */

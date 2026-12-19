@@ -120,6 +120,9 @@
   .tabActive {
     background: #fbeee5;
   }
+  .tabIcon {
+    margin-right: 0.5rem;
+  }
 }
 
 /* ---- Page structure ---- */

@@ -70,7 +70,7 @@ export default function MorePanel({ settings, reviews, notify }: { settings: Sit
             </div>
             <div className={styles.stickySave}>
               <button className={styles.btnPrimary} disabled={busy || !dirty} onClick={() => call('/api/admin/settings', 'PUT', form, 'Settings saved')}>
-                {dirty ? 'Save settings' : 'Saved'}
+                Save settings
               </button>
             </div>
           </section>

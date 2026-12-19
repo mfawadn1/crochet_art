@@ -1,17 +1,39 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/adminAuth';
-import { getUploadedFile, uploadImage } from '@/lib/upload';
+import { cleanMediaList, videoPoster, type MediaItem } from '@/lib/media';
 import { ValidationError, parsePrice, requiredString } from '@/lib/validation';
 
-function readProductFields(formData: FormData) {
+const MAX_MEDIA = 15;
+
+function readProductFields(body: Record<string, unknown>) {
   return {
-    title: requiredString(formData.get('title'), 'Title', 120),
-    description: requiredString(formData.get('description'), 'Description', 3000),
-    price: parsePrice(formData.get('price')),
-    category: requiredString(formData.get('category'), 'Category', 50),
-    inStock: formData.get('inStock') === 'true',
+    title: requiredString(body.title, 'Title', 120),
+    description: requiredString(body.description, 'Description', 3000),
+    price: parsePrice(body.price),
+    category: requiredString(body.category, 'Category', 50),
+    inStock: body.inStock === true,
   };
+}
+
+/** Photos/videos were uploaded straight to Cloudinary; we only store their URLs. */
+function readMedia(body: Record<string, unknown>): MediaItem[] {
+  const media = cleanMediaList(body.media, MAX_MEDIA);
+  if (media.length === 0) throw new ValidationError('Please add at least one photo or video');
+  return media;
+}
+
+/** The cover shown on cards/cart: first photo, or the first video's opening frame. */
+function coverOf(media: MediaItem[]): string {
+  const firstImage = media.find((m) => m.type === 'image');
+  return firstImage ? firstImage.url : videoPoster(media[0].url, 1200);
+}
+
+/** Show changes on the cached public pages straight away. */
+function refreshPublicPages() {
+  revalidatePath('/');
+  revalidatePath('/gallery');
 }
 
 function errorResponse(error: unknown, action: string) {
@@ -27,13 +49,17 @@ export async function POST(req: Request) {
   if (denied) return denied;
 
   try {
-    const formData = await req.formData();
-    const fields = readProductFields(formData);
-    const image = getUploadedFile(formData.get('image'));
-    if (!image) throw new ValidationError('Please upload a product image');
-    const imageUrl = await uploadImage(image, 'crochet_art_products');
-
-    const product = await prisma.product.create({ data: { ...fields, imageUrl } });
+    const body = await req.json();
+    const fields = readProductFields(body);
+    const media = readMedia(body);
+    const product = await prisma.product.create({
+      data: {
+        ...fields,
+        imageUrl: coverOf(media),
+        media: { create: media.map((m, position) => ({ ...m, position })) },
+      },
+    });
+    refreshPublicPages();
     return NextResponse.json({ success: true, product });
   } catch (error) {
     return errorResponse(error, 'creating');
@@ -45,26 +71,30 @@ export async function PUT(req: Request) {
   if (denied) return denied;
 
   try {
-    const formData = await req.formData();
-    const id = requiredString(formData.get('id'), 'Product ID', 50);
-    const fields = readProductFields(formData);
-    const image = getUploadedFile(formData.get('image'));
+    const body = await req.json();
+    const id = requiredString(body.id, 'Product ID', 50);
+    const fields = readProductFields(body);
+    const media = readMedia(body);
 
-    const product = await prisma.product.update({
-      where: { id },
-      data: {
-        ...fields,
-        // Keep the current image unless a new one was uploaded.
-        ...(image ? { imageUrl: await uploadImage(image, 'crochet_art_products') } : {}),
-      },
+    const product = await prisma.$transaction(async (tx) => {
+      await tx.productMedia.deleteMany({ where: { productId: id } });
+      return tx.product.update({
+        where: { id },
+        data: {
+          ...fields,
+          imageUrl: coverOf(media),
+          media: { create: media.map((m, position) => ({ ...m, position })) },
+        },
+      });
     });
+    refreshPublicPages();
     return NextResponse.json({ success: true, product });
   } catch (error) {
     return errorResponse(error, 'updating');
   }
 }
 
-/** Quick toggles from the product table: { id, inStock?, isArchived? } */
+/** Quick toggles: { id, inStock?, isArchived? } */
 export async function PATCH(req: Request) {
   const denied = await requireAdmin();
   if (denied) return denied;
@@ -78,6 +108,7 @@ export async function PATCH(req: Request) {
     if (Object.keys(data).length === 0) throw new ValidationError('Nothing to update');
 
     const product = await prisma.product.update({ where: { id }, data });
+    refreshPublicPages();
     return NextResponse.json({ success: true, product });
   } catch (error) {
     return errorResponse(error, 'updating');
@@ -99,10 +130,12 @@ export async function DELETE(req: Request) {
     const orderCount = await prisma.orderItem.count({ where: { productId: id } });
     if (orderCount > 0) {
       const product = await prisma.product.update({ where: { id }, data: { isArchived: true } });
+      refreshPublicPages();
       return NextResponse.json({ success: true, archived: true, product });
     }
 
     await prisma.product.delete({ where: { id } });
+    refreshPublicPages();
     return NextResponse.json({ success: true, archived: false });
   } catch (error) {
     return errorResponse(error, 'deleting');

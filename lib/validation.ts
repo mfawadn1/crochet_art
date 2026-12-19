@@ -1,13 +1,42 @@
 // Shared input validation and constants used by both API routes and UI.
 
-export const ORDER_STATUSES = ['Pending', 'Confirmed', 'In Progress', 'Ready', 'Delivered', 'Cancelled'] as const;
-export const PAYMENT_STATUSES = ['Unpaid', 'Partially Paid', 'Paid', 'Refunded'] as const;
+export const ORDER_STATUSES = [
+  'Pending', 'Quoted', 'Changes Requested', 'Confirmed', 'In Progress', 'Ready', 'Shipped', 'Delivered', 'Cancelled',
+] as const;
+export const PAYMENT_STATUSES = ['Unpaid', 'Proof Submitted', 'Partially Paid', 'Paid', 'Refunded'] as const;
+export const PAYMENT_METHODS = ['JazzCash', 'Easypaisa', 'Bank', 'COD'] as const;
+
+/** Friendly names shown to customers (and as subtitles in admin). */
+export const STATUS_LABELS: Record<string, string> = {
+  Pending: 'Request received',
+  Quoted: 'Quote ready',
+  'Changes Requested': 'Changes requested',
+  Confirmed: 'Confirmed',
+  'In Progress': 'Being made',
+  Ready: 'Ready',
+  Shipped: 'On the way',
+  Delivered: 'Delivered',
+  Cancelled: 'Cancelled',
+};
+
+export const PROJECT_TYPES = [
+  { value: 'Amigurumi', label: 'Toy / Amigurumi', emoji: '🧸' },
+  { value: 'Bag', label: 'Bag / Purse', emoji: '👜' },
+  { value: 'Blanket', label: 'Blanket', emoji: '🛏️' },
+  { value: 'Clothing', label: 'Clothing', emoji: '🧶' },
+  { value: 'Accessory', label: 'Accessory', emoji: '🧣' },
+  { value: 'Home Decor', label: 'Home decor', emoji: '🏡' },
+  { value: 'Gift', label: 'Gift / Keychain', emoji: '🎁' },
+  { value: 'Other', label: 'Something else', emoji: '✨' },
+] as const;
 export const PRODUCT_CATEGORIES = ['Amigurumi', 'Bags', 'Blankets', 'Clothing', 'Accessories', 'Home Decor', 'Other'] as const;
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
 export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // Vercel functions reject bodies over ~4.5MB
+export const MAX_REFERENCE_PHOTOS = 5;
+export const MAX_VIDEO_BYTES = 100 * 1024 * 1024; // Cloudinary free plan limit
 export const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 export const MAX_CART_QUANTITY = 20;
 
@@ -78,4 +107,9 @@ export function isOneOf<T extends readonly string[]>(list: T, value: unknown): v
 export function formatRs(amount: number | null | undefined): string {
   if (amount === null || amount === undefined) return '—';
   return `Rs. ${amount.toLocaleString('en-PK')}`;
+}
+
+/** Last 10 digits, so 0300…, +92300… and 92300… all compare equal. */
+export function phoneKey(phone: string | null | undefined): string {
+  return (phone || '').replace(/\D/g, '').slice(-10);
 }

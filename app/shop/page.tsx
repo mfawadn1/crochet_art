@@ -45,7 +45,11 @@ export default async function ShopPage({
 
   const [products, categoryRows] = await Promise.all([
     // In-stock items first, then the chosen sort.
-    prisma.product.findMany({ where, orderBy: [{ inStock: 'desc' }, ...SORTS[sort]] }),
+    prisma.product.findMany({
+      where,
+      orderBy: [{ inStock: 'desc' }, ...SORTS[sort]],
+      include: { _count: { select: { media: { where: { type: 'video' } } } } },
+    }),
     prisma.product.findMany({
       where: { isArchived: false },
       distinct: ['category'],
@@ -70,8 +74,9 @@ export default async function ShopPage({
     <div className={styles.shopContainer}>
       <div className="container">
         <div className={styles.header}>
-          <h1>Our Collection</h1>
-          <p>Beautiful, hand-crafted crochet items ready for you.</p>
+          <h1>Our Work</h1>
+          <p>Pieces we&apos;ve made. Buy one as it is, or tap any item to order your own custom version.</p>
+          <Link href="/order" className={styles.customBanner}>✨ Have your own idea? Order something custom →</Link>
         </div>
 
         {categories.length > 1 && (
@@ -139,7 +144,8 @@ export default async function ShopPage({
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                     className={styles.productImage}
                   />
-                  {!product.inStock && <span className={styles.outOfStock}>Out of Stock</span>}
+                  {!product.inStock && <span className={styles.outOfStock}>Made to order</span>}
+                  {product._count.media > 0 && <span className={styles.videoBadge} aria-label="Has video">▶ Video</span>}
                 </div>
                 <div className={styles.productInfo}>
                   <p className={styles.category}>{product.category}</p>

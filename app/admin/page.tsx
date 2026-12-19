@@ -2,13 +2,16 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { isAdmin } from '@/lib/adminAuth';
-import AdminDashboardClient from './AdminDashboardClient';
+import { getSettings, DEFAULT_SETTINGS, type SiteSettings } from '@/lib/settings';
+import AdminApp from './AdminApp';
 import type { AdminOrder, AdminProduct, AdminReview } from './types';
 
 export const metadata: Metadata = {
-  title: 'Admin Dashboard',
+  title: 'Crochet Art Admin',
   robots: { index: false, follow: false },
 };
+
+const asMediaType = (t: string): 'image' | 'video' => (t === 'video' ? 'video' : 'image');
 
 export default async function AdminPage() {
   if (!(await isAdmin())) {
@@ -19,19 +22,27 @@ export default async function AdminPage() {
   let orders: AdminOrder[] = [];
   let products: AdminProduct[] = [];
   let reviews: AdminReview[] = [];
+  let settings: SiteSettings = DEFAULT_SETTINGS;
 
   try {
-    const [rawOrders, rawProducts, rawReviews, soldCounts] = await Promise.all([
+    const [rawOrders, rawProducts, rawReviews, soldCounts, loadedSettings] = await Promise.all([
       prisma.order.findMany({
         orderBy: { dateSubmitted: 'desc' },
+        take: 500,
         include: {
           user: { select: { email: true } },
           items: { include: { product: { select: { title: true } } } },
+          media: { orderBy: { createdAt: 'asc' } },
+          events: { orderBy: { createdAt: 'desc' }, take: 40 },
+          payments: { orderBy: { createdAt: 'desc' } },
         },
       }),
       prisma.product.findMany({
         orderBy: { createdAt: 'desc' },
-        include: { reviews: { select: { rating: true } } },
+        include: {
+          reviews: { select: { rating: true } },
+          media: { orderBy: { position: 'asc' }, select: { url: true, type: true } },
+        },
       }),
       prisma.review.findMany({
         orderBy: { createdAt: 'desc' },
@@ -46,7 +57,9 @@ export default async function AdminPage() {
         where: { order: { status: { not: 'Cancelled' } } },
         _sum: { quantity: true },
       }),
+      getSettings(),
     ]);
+    settings = loadedSettings;
 
     orders = rawOrders.map((o) => ({
       id: o.id,
@@ -64,7 +77,13 @@ export default async function AdminPage() {
       neededBy: o.neededBy,
       status: o.status,
       paymentStatus: o.paymentStatus,
+      paymentMethod: o.paymentMethod,
       totalAmount: o.totalAmount,
+      quotedPrice: o.quotedPrice,
+      deliveryFee: o.deliveryFee,
+      readyBy: o.readyBy,
+      quoteNote: o.quoteNote,
+      quoteSentAt: o.quoteSentAt?.toISOString() ?? null,
       adminNotes: o.adminNotes,
       date: o.dateSubmitted.toISOString(),
       userEmail: o.user?.email ?? null,
@@ -74,6 +93,16 @@ export default async function AdminPage() {
         priceAtBuy: i.priceAtBuy,
         title: i.product.title,
         productId: i.productId,
+      })),
+      media: o.media.map((m) => ({ id: m.id, url: m.url, type: asMediaType(m.type), kind: m.kind, caption: m.caption })),
+      events: o.events.map((e) => ({ id: e.id, actor: e.actor, type: e.type, message: e.message, date: e.createdAt.toISOString() })),
+      payments: o.payments.map((p) => ({
+        id: p.id,
+        imageUrl: p.imageUrl,
+        method: p.method,
+        amount: p.amount,
+        status: p.status,
+        date: p.createdAt.toISOString(),
       })),
     }));
 
@@ -93,6 +122,9 @@ export default async function AdminPage() {
       avgRating: p.reviews.length
         ? Math.round((p.reviews.reduce((s, r) => s + r.rating, 0) / p.reviews.length) * 10) / 10
         : null,
+      media: p.media.length
+        ? p.media.map((m) => ({ url: m.url, type: asMediaType(m.type) }))
+        : [{ url: p.imageUrl, type: 'image' as const }],
     }));
 
     reviews = rawReviews.map((r) => ({
@@ -110,16 +142,5 @@ export default async function AdminPage() {
     loadError = true;
   }
 
-  return (
-    <div style={{ backgroundColor: 'var(--background)', minHeight: '100vh', padding: '2rem 0 3rem' }}>
-      <div className="container">
-        {loadError && (
-          <div role="alert" style={{ background: '#fdecea', color: '#b71c1c', padding: '1rem', borderRadius: 8, marginBottom: '1.5rem' }}>
-            Couldn&apos;t load data from the database. Check the database connection and refresh.
-          </div>
-        )}
-        <AdminDashboardClient initialOrders={orders} initialProducts={products} initialReviews={reviews} />
-      </div>
-    </div>
-  );
+  return <AdminApp orders={orders} products={products} reviews={reviews} settings={settings} loadError={loadError} />;
 }

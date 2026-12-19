@@ -2,17 +2,19 @@ import type { Metadata } from 'next'
 import { cache } from 'react'
 import { prisma } from '@/lib/prisma'
 import { notFound } from 'next/navigation'
-import Image from 'next/image'
 import Link from 'next/link'
 import styles from './shopDetail.module.css'
 import ProductActions from './ProductActions'
 import ProductReviews from '@/components/ProductReviews'
+import MediaGallery from '@/components/MediaGallery'
+import type { MediaItem } from '@/lib/media'
 
 // Shared between generateMetadata and the page, so the DB is queried once.
 const getProduct = cache(async (id: string) =>
   prisma.product.findFirst({
     where: { id, isArchived: false },
     include: {
+      media: { orderBy: { position: 'asc' } },
       reviews: {
         orderBy: { createdAt: 'desc' },
         // Only public fields: never send reviewers' emails to the browser.
@@ -44,6 +46,9 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
   if (!product) notFound()
 
   const reviews = product.reviews.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }))
+  const media: MediaItem[] = product.media.length
+    ? product.media.map((m) => ({ url: m.url, type: m.type === 'video' ? 'video' : 'image' }))
+    : [{ url: product.imageUrl, type: 'image' }]
   const avg = reviews.length ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : 0
 
   return (
@@ -53,16 +58,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
 
         <div className={styles.productLayout}>
           <div className={styles.imageSection}>
-            <div className={styles.mainImageWrapper}>
-              <Image
-                src={product.imageUrl}
-                alt={product.title}
-                fill
-                sizes="(max-width: 768px) 100vw, 50vw"
-                className={styles.mainImage}
-                priority
-              />
-            </div>
+            <MediaGallery items={media} alt={product.title} priority />
           </div>
 
           <div className={styles.infoSection}>
@@ -91,6 +87,11 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
                 inStock: product.inStock,
               }}
             />
+
+            <div className={styles.customBox}>
+              <p><strong>Want it your way?</strong> Different colours, size or name on it? We can make a custom version.</p>
+              <Link href={`/order?ref=${product.id}`} className={styles.customBtn}>Order a custom version</Link>
+            </div>
           </div>
         </div>
 

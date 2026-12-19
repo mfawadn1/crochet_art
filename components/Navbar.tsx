@@ -2,11 +2,19 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { Menu, X, User, ShoppingCart } from 'lucide-react';
+import { Menu, X, ShoppingCart } from 'lucide-react';
 import { useState } from 'react';
 import { useSession, signIn, signOut } from 'next-auth/react';
 import { useCart } from './CartContext';
 import styles from './Navbar.module.css';
+
+const NAV_LINKS = [
+  { name: 'Home', path: '/' },
+  { name: 'Shop', path: '/shop' },
+  { name: 'Gallery', path: '/gallery' },
+  { name: 'My Orders', path: '/my-orders' },
+  { name: 'About', path: '/about' },
+];
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
@@ -14,128 +22,93 @@ export default function Navbar() {
   const pathname = usePathname();
   const { data: session, status } = useSession();
   const { cartCount } = useCart();
+  const close = () => setIsOpen(false);
 
-  const navLinks = [
-    { name: 'Home', path: '/' },
-    { name: 'Shop', path: '/shop' },
-    { name: 'Gallery', path: '/gallery' },
-    { name: 'About', path: '/about' },
-    { name: 'Track Order', path: '/track' },
-  ];
+  const cartLink = (
+    <Link href="/cart" className={styles.cartLink} aria-label={`Cart, ${cartCount} items`} onClick={close}>
+      <ShoppingCart size={24} />
+      {cartCount > 0 && <span className={styles.cartBadge}>{cartCount}</span>}
+    </Link>
+  );
 
   return (
     <header className={styles.header}>
       <div className={`container ${styles.navContainer}`}>
-        <Link href="/" className={styles.logo}>
-          <Image src="/logo.png" alt="Crochet Art" width={150} height={50} style={{ objectFit: 'contain' }} />
+        <Link href="/" className={styles.logo} onClick={close}>
+          <Image src="/logo.png" alt="Crochet Art" width={150} height={50} style={{ objectFit: 'contain' }} priority />
         </Link>
 
         {/* Desktop Nav */}
         <nav className={styles.desktopNav}>
-          {navLinks.map((link) => (
-            <Link 
-              key={link.name} 
-              href={link.path}
-              className={`${styles.navLink} ${pathname === link.path ? styles.active : ''}`}
-            >
+          {NAV_LINKS.map((link) => (
+            <Link key={link.path} href={link.path} className={`${styles.navLink} ${pathname === link.path ? styles.active : ''}`}>
               {link.name}
             </Link>
           ))}
-          
-          <Link href="/cart" style={{ position: 'relative', display: 'flex', alignItems: 'center', color: 'var(--text-dark)' }}>
-            <ShoppingCart size={24} />
-            {cartCount > 0 && (
-              <span style={{ position: 'absolute', top: -8, right: -8, background: 'var(--primary)', color: 'white', borderRadius: '50%', width: 20, height: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 'bold' }}>
-                {cartCount}
-              </span>
-            )}
-          </Link>
+
+          {cartLink}
 
           {status === 'authenticated' && session.user ? (
             <div className={styles.userMenuContainer}>
-              <div 
-                className={styles.userAvatarContainer} 
+              <button
+                type="button"
+                className={styles.userAvatarContainer}
                 onClick={() => setDropdownOpen(!dropdownOpen)}
-                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}
+                aria-expanded={dropdownOpen}
               >
                 {session.user.image ? (
-                  <img src={session.user.image} alt="User" className={styles.userAvatar} />
+                  // eslint-disable-next-line @next/next/no-img-element -- Google avatar, external host
+                  <img src={session.user.image} alt="" className={styles.userAvatar} />
                 ) : (
-                  <div style={{width: 36, height: 36, borderRadius: '50%', background: 'var(--primary)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold'}}>
-                    {session.user.name?.charAt(0) || 'U'}
-                  </div>
+                  <span className={styles.avatarFallback}>{session.user.name?.charAt(0) || 'U'}</span>
                 )}
-                <span style={{ fontSize: '0.9rem', fontWeight: 500, color: 'var(--text-dark)' }}>
-                  {session.user.name?.split(' ')[0]}
-                </span>
-              </div>
-              
+              </button>
               {dropdownOpen && (
                 <div className={styles.dropdownMenu}>
-                  <Link href="/dashboard" className={styles.dropdownItem} onClick={() => setDropdownOpen(false)}>
-                    My Dashboard
-                  </Link>
+                  <Link href="/my-orders" className={styles.dropdownItem} onClick={() => setDropdownOpen(false)}>My Orders</Link>
                   <hr className={styles.dropdownDivider} />
-                  <button onClick={() => { signOut(); setDropdownOpen(false); }} className={styles.dropdownItem}>
-                    Logout
-                  </button>
+                  <button onClick={() => { signOut(); setDropdownOpen(false); }} className={styles.dropdownItem}>Logout</button>
                 </div>
               )}
             </div>
           ) : (
-            <button onClick={() => signIn('google')} className={styles.loginBtn}>
-              Login
-            </button>
+            <button onClick={() => signIn('google')} className={styles.loginBtn}>Login</button>
           )}
-          <Link href="/order" className={styles.ctaButton}>
-            Custom Order
-          </Link>
+          <Link href="/order" className={styles.ctaButton}>Custom Order</Link>
         </nav>
 
-        {/* Mobile Toggle */}
-        <button 
-          className={styles.mobileToggle} 
-          onClick={() => setIsOpen(!isOpen)}
-          aria-label="Toggle menu"
-        >
-          {isOpen ? <X size={24} /> : <Menu size={24} />}
-        </button>
+        {/* Mobile: cart + menu always visible */}
+        <div className={styles.mobileActions}>
+          {cartLink}
+          <button className={styles.mobileToggle} onClick={() => setIsOpen(!isOpen)} aria-label="Menu" aria-expanded={isOpen}>
+            {isOpen ? <X size={26} /> : <Menu size={26} />}
+          </button>
+        </div>
       </div>
 
-      {/* Mobile Nav */}
       {isOpen && (
         <nav className={styles.mobileNav}>
-          {navLinks.map((link) => (
-            <Link 
-              key={link.name} 
+          <Link href="/order" className={styles.mobileCtaButton} onClick={close}>✨ Order something custom</Link>
+          {NAV_LINKS.map((link) => (
+            <Link
+              key={link.path}
               href={link.path}
-              className={styles.mobileNavLink}
-              onClick={() => setIsOpen(false)}
+              className={`${styles.mobileNavLink} ${pathname === link.path ? styles.mobileActive : ''}`}
+              onClick={close}
             >
               {link.name}
             </Link>
           ))}
+          <Link href="/track" className={styles.mobileNavLink} onClick={close}>Find an order</Link>
           {status === 'authenticated' && session.user ? (
-            <>
-              <Link href="/dashboard" className={styles.mobileNavLink} onClick={() => setIsOpen(false)}>
-                Dashboard
-              </Link>
-              <button onClick={() => { signOut(); setIsOpen(false); }} className={styles.mobileNavLink} style={{textAlign: 'left'}}>
-                Logout
-              </button>
-            </>
+            <button onClick={() => { signOut(); close(); }} className={styles.mobileNavLink} style={{ textAlign: 'left' }}>
+              Logout ({session.user.name?.split(' ')[0]})
+            </button>
           ) : (
-            <button onClick={() => { signIn('google'); setIsOpen(false); }} className={styles.mobileNavLink} style={{textAlign: 'left'}}>
-              Login
+            <button onClick={() => { signIn('google'); close(); }} className={styles.mobileNavLink} style={{ textAlign: 'left' }}>
+              Login with Google (optional)
             </button>
           )}
-          <Link 
-            href="/order" 
-            className={styles.mobileCtaButton}
-            onClick={() => setIsOpen(false)}
-          >
-            Custom Order
-          </Link>
         </nav>
       )}
     </header>

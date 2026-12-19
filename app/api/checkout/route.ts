@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { createOrderWithId } from '@/lib/orders';
+import { newAccessToken } from '@/lib/orderAccess';
 import {
   MAX_CART_QUANTITY,
   ValidationError,
@@ -70,6 +71,7 @@ export async function POST(req: Request) {
     }));
     const totalAmount = lineItems.reduce((sum, i) => sum + i.priceAtBuy * i.quantity, 0);
     const userId = (session?.user as { id?: string } | undefined)?.id ?? null;
+    const accessToken = newAccessToken();
 
     const orderId = await createOrderWithId((id) => ({
       id,
@@ -84,10 +86,13 @@ export async function POST(req: Request) {
       status: 'Pending',
       paymentStatus: 'Unpaid',
       ...(userId ? { user: { connect: { id: userId } } } : {}),
+      accessToken,
       items: { create: lineItems },
+      events: { create: { actor: 'customer', type: 'created', message: 'Order placed from the shop' } },
     }));
 
-    return NextResponse.json({ success: true, orderId, totalAmount });
+    // Delivery fee is added when the order is confirmed (sent as a quote), so it starts as Pending.
+    return NextResponse.json({ success: true, orderId, token: accessToken, totalAmount });
   } catch (error) {
     if (error instanceof ValidationError) {
       return NextResponse.json({ success: false, error: error.message }, { status: 400 });

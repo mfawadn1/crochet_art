@@ -49,7 +49,7 @@ export default function ContactPage() {
         <div className={styles.faqSection}>
           <h2 className="text-center">Ready to Order?</h2>
           <p className="text-center">
-            If you know what you want, you can skip the chat and fill out our custom order form directly. We'll receive all the details and confirm with you on WhatsApp.
+            If you know what you want, you can skip the chat and fill out our custom order form directly. We&apos;ll receive all the details and confirm with you on WhatsApp.
           </p>
           <div className="text-center" style={{ marginTop: '2rem' }}>
             <Link href="/order" className={styles.secondaryButton}>

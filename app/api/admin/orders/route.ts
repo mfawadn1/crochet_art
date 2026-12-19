@@ -4,6 +4,7 @@ import { requireAdmin } from '@/lib/adminAuth';
 import {
   ORDER_STATUSES,
   PAYMENT_STATUSES,
+  STATUS_LABELS,
   ValidationError,
   isOneOf,
   optionalString,
@@ -53,6 +54,16 @@ export async function PATCH(request: Request) {
     }
 
     const result = await prisma.order.updateMany({ where: { id: { in: ids } }, data });
+
+    // Customers see status changes on their order page.
+    const messages: string[] = [];
+    if (data.status) messages.push(`Status: ${STATUS_LABELS[data.status] ?? data.status}`);
+    if (data.paymentStatus === 'Paid') messages.push('Payment received. Thank you!');
+    if (messages.length) {
+      await prisma.orderEvent.createMany({
+        data: ids.flatMap((orderId) => messages.map((message) => ({ orderId, actor: 'admin', type: 'status', message }))),
+      });
+    }
     return NextResponse.json({ success: true, updated: result.count, data });
   } catch (error) {
     if (error instanceof ValidationError) {

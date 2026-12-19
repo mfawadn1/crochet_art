@@ -30,8 +30,8 @@ export default function AdminLogin() {
       } else {
         setError(data.error || 'Login failed');
       }
-    } catch (err) {
-      setError('An error occurred');
+    } catch {
+      setError('Could not connect. Check your internet and try again.');
     } finally {
       setLoading(false);
     }
@@ -58,6 +58,8 @@ export default function AdminLogin() {
               required
               className={styles.input}
               placeholder="Enter admin password"
+              autoComplete="current-password"
+              autoFocus
             />
           </div>
           

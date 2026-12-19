@@ -5,6 +5,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import SessionProviderWrapper from "@/components/SessionProviderWrapper";
 import { CartProvider } from "@/components/CartContext";
+import HideOnAdmin from "@/components/HideOnAdmin";
 
 const inter = Inter({ subsets: ["latin"], variable: '--font-inter' });
 const playfair = Playfair_Display({ subsets: ["latin"], variable: '--font-playfair' });
@@ -24,11 +25,11 @@ export default function RootLayout({
       <body>
         <SessionProviderWrapper>
           <CartProvider>
-            <Navbar />
+            <HideOnAdmin><Navbar /></HideOnAdmin>
             <main style={{ minHeight: 'calc(100vh - 140px)' }}>
               {children}
             </main>
-            <Footer />
+            <HideOnAdmin><Footer /></HideOnAdmin>
           </CartProvider>
         </SessionProviderWrapper>
       </body>

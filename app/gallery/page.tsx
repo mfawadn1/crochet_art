@@ -1,72 +1,78 @@
-'use client';
-import { useState } from 'react';
+import type { Metadata } from 'next';
 import Image from 'next/image';
+import Link from 'next/link';
+import { Play } from 'lucide-react';
+import { prisma } from '@/lib/prisma';
+import { thumbOf } from '@/lib/media';
 import styles from './gallery.module.css';
-import { X } from 'lucide-react';
 
-const galleryItems = [
-  { id: 1, src: '/amigurumi_bunny.jpg', alt: 'Amigurumi Bunny', category: 'Amigurumi' },
-  { id: 2, src: '/crochet_tote_bag.jpg', alt: 'Crochet Tote Bag', category: 'Bags' },
-  { id: 3, src: '/crochet_blanket.jpg', alt: 'Crochet Blanket', category: 'Blankets' },
-  // Add more placeholders to fill the grid
-  { id: 4, src: '/amigurumi_bunny.jpg', alt: 'Amigurumi Bear', category: 'Amigurumi' },
-  { id: 5, src: '/crochet_tote_bag.jpg', alt: 'Crochet Purse', category: 'Bags' },
-  { id: 6, src: '/crochet_blanket.jpg', alt: 'Baby Blanket', category: 'Blankets' },
-];
+export const metadata: Metadata = {
+  title: 'Gallery | Crochet Art',
+  description: 'Photos and videos of handmade crochet pieces we have made. Tap any piece to order your own.',
+};
 
-export default function GalleryPage() {
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
+export const revalidate = 300;
+
+export default async function GalleryPage() {
+  const projects = await prisma.product
+    .findMany({
+      where: { isArchived: false },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        title: true,
+        category: true,
+        imageUrl: true,
+        media: { orderBy: { position: 'asc' }, select: { url: true, type: true } },
+      },
+      take: 60,
+    })
+    .catch(() => []);
+
+  // One tile per photo/video, so videos show up in the gallery too.
+  const tiles = projects.flatMap((p) => {
+    const media = p.media.length ? p.media : [{ url: p.imageUrl, type: 'image' }];
+    return media.map((m, i) => ({
+      key: `${p.id}-${i}`,
+      href: `/shop/${p.id}`,
+      title: p.title,
+      category: p.category,
+      thumb: thumbOf({ url: m.url, type: m.type === 'video' ? 'video' : 'image' }, 600),
+      isVideo: m.type === 'video',
+    }));
+  });
 
   return (
     <div className={styles.galleryContainer}>
       <div className="container">
         <h1 className={styles.title}>Our Gallery</h1>
-        <p className="text-center" style={{ marginBottom: '3rem', fontSize: '1.1rem' }}>
-          Explore our past creations. See something you like? Start a custom order!
-        </p>
+        <p className={styles.lead}>Pieces we&apos;ve made by hand. Tap one to see more, or order your own version.</p>
 
-        <div className={styles.galleryGrid}>
-          {galleryItems.map((item) => (
-            <div 
-              key={item.id} 
-              className={styles.galleryItem}
-              onClick={() => setSelectedImage(item.src)}
-            >
-              <Image 
-                src={item.src}
-                alt={item.alt}
-                fill
-                className={styles.image}
-                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-              />
-              <div className={styles.overlay}>
-                <span>{item.category}</span>
-              </div>
-            </div>
-          ))}
+        {tiles.length === 0 ? (
+          <p className={styles.lead}>New photos coming soon!</p>
+        ) : (
+          <div className={styles.galleryGrid}>
+            {tiles.map((t) => (
+              <Link key={t.key} href={t.href} className={styles.galleryItem}>
+                <Image src={t.thumb} alt={t.title} fill sizes="(max-width: 640px) 50vw, 25vw" className={styles.galleryImage} />
+                {t.isVideo && (
+                  <span className={styles.playIcon} aria-label="Video">
+                    <Play size={22} fill="currentColor" />
+                  </span>
+                )}
+                <div className={styles.overlay}>
+                  <span>{t.title}</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+
+        <div className={styles.cta}>
+          <p>Like something? We can make it in your colours and size.</p>
+          <Link href="/order" className={styles.ctaButton}>Order something custom</Link>
         </div>
       </div>
-
-      {/* Lightbox */}
-      {selectedImage && (
-        <div className={styles.lightbox} onClick={() => setSelectedImage(null)}>
-          <button 
-            className={styles.closeButton}
-            onClick={() => setSelectedImage(null)}
-            aria-label="Close"
-          >
-            <X size={32} />
-          </button>
-          <div className={styles.lightboxContent} onClick={(e) => e.stopPropagation()}>
-            <Image 
-              src={selectedImage} 
-              alt="Enlarged view" 
-              fill 
-              className={styles.lightboxImage}
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 }

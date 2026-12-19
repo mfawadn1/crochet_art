@@ -30,6 +30,23 @@ model Order {
   paymentStatus String   @default("Unpaid")
   dateSubmitted DateTime @default(now())
   adminNotes    String?
+
+  // Private link: customers open /orders/<id>?k=<accessToken>
+  accessToken   String?  @unique
+
+  // Quote (set by admin, accepted by customer)
+  quotedPrice     Float?    // item / making price
+  deliveryFee     Float?
+  readyBy         String?   // YYYY-MM-DD
+  quoteNote       String?
+  quoteSentAt     DateTime?
+  quoteAcceptedAt DateTime?
+  paymentMethod   String?   // JazzCash | Easypaisa | Bank | COD
+  updatedAt       DateTime? @updatedAt
+
+  events        OrderEvent[]
+  media         OrderMedia[]
+  payments      PaymentProof[]
   
   // Relation to User (optional because guests can order)
   userId        String?
@@ -52,6 +69,72 @@ model Product {
   
   orderItems  OrderItem[]
   reviews     Review[]
+  media       ProductMedia[]
+}
+
+// Photos and videos of a project/product, shown as a swipeable gallery
+model ProductMedia {
+  id        String   @id @default(cuid())
+  productId String
+  url       String
+  type      String   @default("image") // image | video
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, position])
+}
+
+// Customer reference photos and admin progress photos/videos on an order
+model OrderMedia {
+  id        String   @id @default(cuid())
+  orderId   String
+  url       String
+  type      String   @default("image") // image | video
+  kind      String   @default("progress") // reference | progress
+  caption   String?
+  createdAt DateTime @default(now())
+
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+// Timeline of everything that happened on an order
+model OrderEvent {
+  id        String   @id @default(cuid())
+  orderId   String
+  actor     String   // customer | admin
+  type      String   // created | status | quote | accepted | changes | payment | media | message
+  message   String?
+  createdAt DateTime @default(now())
+
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+}
+
+// Payment screenshots uploaded by customers
+model PaymentProof {
+  id        String   @id @default(cuid())
+  orderId   String
+  imageUrl  String
+  method    String   // JazzCash | Easypaisa | Bank
+  amount    Float?
+  status    String   @default("Pending") // Pending | Accepted | Rejected
+  createdAt DateTime @default(now())
+
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+// Admin-editable settings (payment details etc.), stored as JSON per key
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
 }
 
 // Failed admin logins, used to block password guessing

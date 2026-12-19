@@ -31,8 +31,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const savedCart = localStorage.getItem('crochetArtCart');
     if (savedCart) {
       try {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read from browser storage
         setCart(JSON.parse(savedCart));
-      } catch (e) {}
+      } catch {}
     }
     setIsInitialized(true);
   }, []);

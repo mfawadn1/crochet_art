@@ -17,7 +17,8 @@ export default function Footer() {
           <ul className={styles.linkList}>
             <li><Link href="/gallery">Gallery</Link></li>
             <li><Link href="/about">About Us</Link></li>
-            <li><Link href="/track">Track Order</Link></li>
+            <li><Link href="/my-orders">My Orders</Link></li>
+            <li><Link href="/track">Find an Order</Link></li>
             <li><Link href="/shop">Shop</Link></li>
             <li><Link href="/order">Custom Order</Link></li>
           </ul>

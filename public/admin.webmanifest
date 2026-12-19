@@ -1,0 +1,16 @@
+{
+  "name": "Crochet Art Admin",
+  "short_name": "CA Admin",
+  "description": "Manage Crochet Art orders, quotes and projects.",
+  "start_url": "/admin?source=app",
+  "scope": "/admin",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f1ec",
+  "theme_color": "#c1663b",
+  "icons": [
+    { "src": "/icons/admin-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/admin-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/admin-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

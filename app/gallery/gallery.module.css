@@ -1,117 +1,106 @@
 .galleryContainer {
-  padding: 6rem 0;
+  padding: 2rem 0 4rem;
   background-color: var(--background);
   min-height: 80vh;
 }
 
 .title {
   text-align: center;
-  font-size: 3rem;
-  margin-bottom: 2rem;
-  position: relative;
-  display: inline-block;
-  left: 50%;
-  transform: translateX(-50%);
+  font-size: clamp(1.8rem, 6vw, 3rem);
+  margin-bottom: 0.5rem;
 }
 
-.title::after {
-  content: '';
-  position: absolute;
-  bottom: -10px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 60px;
-  height: 3px;
-  background-color: var(--primary);
-  border-radius: 2px;
+.lead {
+  text-align: center;
+  color: #6f5d52;
+  margin-bottom: 1.5rem;
 }
 
 .galleryGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 2rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+@media (min-width: 640px) {
+  .galleryGrid {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 1rem;
+  }
 }
 
 .galleryItem {
   position: relative;
   aspect-ratio: 1;
-  border-radius: var(--radius);
+  border-radius: 12px;
   overflow: hidden;
-  cursor: pointer;
-  box-shadow: 0 10px 20px rgba(0,0,0,0.05);
+  background: #f3ece5;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.05);
 }
 
-.image {
+.galleryImage {
   object-fit: cover;
   transition: transform 0.5s ease;
 }
 
-.galleryItem:hover .image {
+.galleryItem:hover .galleryImage {
   transform: scale(1.05);
+}
+
+.playIcon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 3px;
 }
 
 .overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, rgba(74, 50, 38, 0.7), transparent 60%);
+  background: linear-gradient(to top, rgba(74, 50, 38, 0.75), transparent 55%);
   display: flex;
   align-items: flex-end;
-  padding: 1.5rem;
+  padding: 0.75rem;
   color: white;
-  font-family: var(--font-playfair);
-  font-size: 1.25rem;
-  opacity: 0;
-  transition: opacity 0.3s ease;
+  font-size: 0.9rem;
+  font-weight: 600;
 }
 
-.galleryItem:hover .overlay {
-  opacity: 1;
-}
-
-/* Lightbox Styles */
-.lightbox {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  background-color: rgba(0, 0, 0, 0.9);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-}
-
-.closeButton {
-  position: absolute;
-  top: 1.5rem;
-  right: 1.5rem;
-  background: none;
-  border: none;
-  color: white;
-  cursor: pointer;
-  z-index: 101;
-  padding: 0.5rem;
-  transition: transform 0.2s ease;
-}
-
-.closeButton:hover {
-  transform: scale(1.1);
-}
-
-.lightboxContent {
-  position: relative;
-  width: 100%;
-  max-width: 900px;
-  aspect-ratio: 4/3;
-  border-radius: var(--radius);
-  overflow: hidden;
-}
-
-@media (max-width: 768px) {
-  .lightboxContent {
-    aspect-ratio: 1;
+@media (hover: hover) {
+  .overlay {
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+  .galleryItem:hover .overlay {
+    opacity: 1;
   }
 }
 
-.lightboxImage {
-  object-fit: contain;
+.cta {
+  margin-top: 2.5rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.ctaButton {
+  display: inline-flex;
+  align-items: center;
+  min-height: 50px;
+  padding: 0 1.5rem;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff !important;
+  font-weight: 700;
 }

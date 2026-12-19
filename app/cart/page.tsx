@@ -8,6 +8,7 @@ import { useSession } from 'next-auth/react';
 import { Trash2, Plus, Minus } from 'lucide-react';
 import { useCart } from '@/components/CartContext';
 import { MAX_CART_QUANTITY } from '@/lib/validation';
+import { saveOrder } from '@/lib/myOrders';
 import styles from './cart.module.css';
 
 const DETAILS_KEY = 'crochetArtDeliveryDetails';
@@ -72,7 +73,8 @@ export default function CartPage() {
           }
         } catch {}
         clearCart();
-        router.push(`/track?id=${encodeURIComponent(data.orderId)}&new=1`);
+        saveOrder({ id: data.orderId, token: data.token, title: 'Shop order' });
+        router.push(`/orders/${encodeURIComponent(data.orderId)}?k=${encodeURIComponent(data.token)}&new=1`);
         return;
       }
 
@@ -160,7 +162,7 @@ export default function CartPage() {
             </div>
             <div className={styles.summaryRow}>
               <span>Delivery</span>
-              <span>Confirmed on WhatsApp</span>
+              <span>Added when we confirm</span>
             </div>
             <hr className={styles.divider} />
             <div className={`${styles.summaryRow} ${styles.totalRow}`}>
@@ -202,7 +204,7 @@ export default function CartPage() {
               {error && <p role="alert" className={styles.errorText}>{error}</p>}
 
               <button type="submit" className={styles.submitBtn} disabled={isSubmitting}>
-                {isSubmitting ? 'Placing Order...' : 'Place Order'}
+                {isSubmitting ? 'Sending...' : 'Send order'}
               </button>
               <p className={styles.disclaimer}>
                 No payment now. We&apos;ll confirm delivery charges and payment with you on WhatsApp.

@@ -27,6 +27,10 @@ export const authOptions: NextAuthOptions = {
  * is not set up (e.g. on preview deployments) this returns null instead of failing.
  */
 export async function getOptionalUserId(): Promise<string | null> {
+  // Read the request cookies outside the try, so Next.js still knows the page
+  // depends on who is visiting (otherwise it could be built once as a static page).
+  const { cookies } = await import('next/headers')
+  await cookies()
   try {
     const { getServerSession } = await import('next-auth/next')
     const session = await getServerSession(authOptions)

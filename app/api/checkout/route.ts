@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getServerSession } from 'next-auth/next';
-import { authOptions } from '@/lib/auth';
+import { getOptionalUserId } from '@/lib/auth';
 import { createOrderWithId } from '@/lib/orders';
 import { newAccessToken } from '@/lib/orderAccess';
 import {
@@ -15,7 +14,6 @@ import {
 
 export async function POST(req: Request) {
   try {
-    const session = await getServerSession(authOptions);
     const body = await req.json().catch(() => null);
     if (!body) throw new ValidationError('Invalid request');
 
@@ -70,7 +68,7 @@ export async function POST(req: Request) {
       priceAtBuy: p.price,
     }));
     const totalAmount = lineItems.reduce((sum, i) => sum + i.priceAtBuy * i.quantity, 0);
-    const userId = (session?.user as { id?: string } | undefined)?.id ?? null;
+    const userId = await getOptionalUserId();
     const accessToken = newAccessToken();
 
     const orderId = await createOrderWithId((id) => ({

@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth/next';
-import { authOptions } from '@/lib/auth';
+import { getOptionalUserId } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { createOrderWithId } from '@/lib/orders';
 import { newAccessToken } from '@/lib/orderAccess';
@@ -43,8 +42,7 @@ export async function POST(request: Request) {
     // Validate all fields before uploading, so bad requests never reach Cloudinary.
     const imageUrls = await Promise.all(files.map((f) => uploadImage(f, 'corchet_art_orders')));
 
-    const session = await getServerSession(authOptions);
-    const userId = (session?.user as { id?: string } | undefined)?.id ?? null;
+    const userId = await getOptionalUserId();
     const accessToken = newAccessToken();
 
     const fullDescription = inspiredBy ? `${description}\n\n(Inspired by: ${inspiredBy.title})` : description;

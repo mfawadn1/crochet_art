@@ -21,3 +21,18 @@ export const authOptions: NextAuthOptions = {
     },
   },
 }
+
+/**
+ * The signed-in customer's user ID, or null. Google sign-in is optional, so if it
+ * is not set up (e.g. on preview deployments) this returns null instead of failing.
+ */
+export async function getOptionalUserId(): Promise<string | null> {
+  try {
+    const { getServerSession } = await import('next-auth/next')
+    const session = await getServerSession(authOptions)
+    return (session?.user as { id?: string } | undefined)?.id ?? null
+  } catch (error) {
+    console.error('Could not read sign-in session:', error)
+    return null
+  }
+}

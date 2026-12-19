@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
-import { getServerSession } from 'next-auth/next';
-import { authOptions } from '@/lib/auth';
+import { getOptionalUserId } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { ensureAccessToken } from '@/lib/orderAccess';
 import MyOrdersList from './MyOrdersList';
@@ -13,8 +12,7 @@ export const metadata: Metadata = {
 
 export default async function MyOrdersPage() {
   // Orders linked to a signed-in Google account (optional).
-  const session = await getServerSession(authOptions);
-  const userId = (session?.user as { id?: string } | undefined)?.id;
+  const userId = await getOptionalUserId();
   let accountOrders: { id: string; token: string; title: string; status: string }[] = [];
   if (userId) {
     const rows = await prisma.order.findMany({
